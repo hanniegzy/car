@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>车辆租赁管理系统</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.7.2/font/bootstrap-icons.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <!-- 侧边栏 -->
+    <div class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <h3><i class="bi bi-car-front"></i> 车辆租赁系统</h3>
+        </div>
+        <nav class="sidebar-nav">
+            <ul>
+                <li><a href="#" onclick="showTab('dashboard'); return false;" class="nav-item active" data-tab="dashboard">
+                    <i class="bi bi-speedometer2"></i> <span>仪表盘</span>
+                </a></li>
+                <li><a href="#" onclick="showTab('vehicles'); return false;" class="nav-item" data-tab="vehicles">
+                    <i class="bi bi-truck"></i> <span>车辆管理</span>
+                </a></li>
+                <li><a href="#" onclick="showTab('rentals'); return false;" class="nav-item" data-tab="rentals">
+                    <i class="bi bi-calendar-check"></i> <span>租赁管理</span>
+                </a></li>
+                {% if user_type in ['管理员', '系统管理员'] %}
+                <li><a href="#" onclick="showTab('customers'); return false;" class="nav-item" data-tab="customers">
+                    <i class="bi bi-people"></i> <span>客户管理</span>
+                </a></li>
+                <li><a href="#" onclick="showTab('drivers'); return false;" class="nav-item" data-tab="drivers">
+                    <i class="bi bi-person-badge"></i> <span>司机管理</span>
+                </a></li>
+                <li><a href="#" onclick="showTab('reports'); return false;" class="nav-item" data-tab="reports">
+                    <i class="bi bi-graph-up"></i> <span>报表统计</span>
+                </a></li>
+                {% endif %}
+                {% if user_type == '系统管理员' %}
+                <li><a href="#" onclick="showTab('users'); return false;" class="nav-item" data-tab="users">
+                    <i class="bi bi-person-gear"></i> <span>用户管理</span>
+                </a></li>
+                {% endif %}
+            </ul>
+        </nav>
+    </div>
+
+    <!-- 主内容区 -->
+    <div class="main-content">
+        <!-- 顶部导航栏 -->
+        <header class="topbar">
+            <div class="topbar-left">
+                <button class="btn-menu-toggle" onclick="toggleSidebar()">
+                    <i class="bi bi-list"></i>
+                </button>
+                <h4 class="page-title" id="pageTitle">仪表盘</h4>
+            </div>
+            <div class="topbar-right">
+                <div class="user-info">
+                    <i class="bi bi-person-circle"></i>
+                    <span>{{ username }}</span>
+                    <span class="badge bg-primary">{{ user_type }}</span>
+                </div>
+                <a href="/logout" class="btn-logout">
+                    <i class="bi bi-box-arrow-right"></i> 退出
+                </a>
+            </div>
+        </header>
+
+        <!-- 内容区域 -->
+        <div class="content-area">
+            <!-- 仪表盘 -->
+            <div id="dashboard" class="tab-content active">
+                <div class="row mb-4">
+                    <div class="col-md-3">
+                        <div class="stat-card bg-primary">
+                            <div class="stat-icon"><i class="bi bi-truck"></i></div>
+                            <div class="stat-info">
+                                <h3 id="statVehicles">-</h3>
+                                <p>车辆总数</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="stat-card bg-success">
+                            <div class="stat-icon"><i class="bi bi-calendar-check"></i></div>
+                            <div class="stat-info">
+                                <h3 id="statRentals">-</h3>
+                                <p>进行中租赁</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="stat-card bg-warning">
+                            <div class="stat-icon"><i class="bi bi-people"></i></div>
+                            <div class="stat-info">
+                                <h3 id="statCustomers">-</h3>
+                                <p>客户总数</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="stat-card bg-info">
+                            <div class="stat-icon"><i class="bi bi-currency-yen"></i></div>
+                            <div class="stat-info">
+                                <h3 id="statRevenue">-</h3>
+                                <p>本月收入</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header">
+                        <h5><i class="bi bi-clock-history"></i> 最近租赁记录</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>租赁ID</th>
+                                        <th>车牌号</th>
+                                        <th>客户</th>
+                                        <th>起租日期</th>
+                                        <th>状态</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="recentRentalsBody">
+                                    <tr><td colspan="5" class="text-center">加载中...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 车辆管理 -->
+            <div id="vehicles" class="tab-content">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5><i class="bi bi-truck"></i> 车辆管理</h5>
+                        {% if user_type in ['管理员', '系统管理员'] %}
+                        <button class="btn btn-success btn-sm" onclick="showAddVehicleModal()">
+                            <i class="bi bi-plus-circle"></i> 添加车辆
+                        </button>
+                        {% endif %}
+                    </div>
+                    <div class="card-body">
+                        <div class="row mb-3">
+                            <div class="col-md-4">
+                                <select class="form-select" id="vehicleStatusFilter" onchange="handleVehicleSearch()">
+                                    <option value="">全部状态</option>
+                                    <option value="可用">可用</option>
+                                    <option value="已租">已租</option>
+                                    <option value="维修中">维修中</option>
+                                    <option value="已报废">已报废</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <input type="text" class="form-control" id="vehicleSearchInput"
+                                       placeholder="搜索车牌号、名称或类型..." onkeyup="handleVehicleSearch()">
+                            </div>
+                            <div class="col-md-2">
+                                <button class="btn btn-primary w-100" onclick="loadVehicles()">
+                                    <i class="bi bi-arrow-clockwise"></i> 刷新
+                                </button>
+                            </div>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead class="table-dark">
+                                    <tr>
+                                        <th>车牌号</th>
+                                        <th>车辆类型</th>
+                                        <th>车辆名称</th>
+                                        <th>价格</th>
+                                        <th>购买时间</th>
+                                        <th>车辆状况</th>
+                                        <th>租金标准</th>
+                                        {% if user_type in ['管理员', '系统管理员'] %}
+                                        <th>操作</th>
+                                        {% endif %}
+                                    </tr>
+                                </thead>
+                                <tbody id="vehiclesTableBody">
+                                    <tr><td colspan="8" class="text-center">加载中...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 租赁管理 -->
+            <div id="rentals" class="tab-content">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5><i class="bi bi-calendar-check"></i> 租赁管理</h5>
+                        <button class="btn btn-success btn-sm" onclick="showAddRentalModal()">
+                            <i class="bi bi-plus-circle"></i> 租车
+                        </button>
+                    </div>
+                    <div class="card-body">
+                        <div class="row mb-3">
+                            <div class="col-md-4">
+                                <select class="form-select" id="rentalStatusFilter" onchange="handleRentalSearch()">
+                                    <option value="">全部状态</option>
+                                    <option value="进行中">进行中</option>
+                                    <option value="已完成">已完成</option>
+                                    <option value="已取消">已取消</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <input type="text" class="form-control" id="rentalSearchInput"
+                                       placeholder="搜索..." onkeyup="handleRentalSearch()">
+                            </div>
+                            <div class="col-md-2">
+                                <button class="btn btn-primary w-100" onclick="loadRentals()">
+                                    <i class="bi bi-arrow-clockwise"></i> 刷新
+                                </button>
+                            </div>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead class="table-dark">
+                                    <tr>
+                                        <th>租赁ID</th>
+                                        <th>车牌号</th>
+                                        <th>客户</th>
+                                        <th>司机</th>
+                                        <th>租赁模式</th>
+                                        <th>租金单价</th>
+                                        <th>租赁期限</th>
+                                        <th>押金</th>
+                                        <th>起租日期</th>
+                                        <th>退租日期</th>
+                                        <th>实收金额</th>
+                                        <th>状态</th>
+                                        <th>操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="rentalsTableBody">
+                                    <tr><td colspan="13" class="text-center">加载中...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 客户管理 -->
+            <div id="customers" class="tab-content">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5><i class="bi bi-people"></i> 客户管理</h5>
+                        <button class="btn btn-success btn-sm" onclick="showAddCustomerModal()">
+                            <i class="bi bi-plus-circle"></i> 添加客户
+                        </button>
+                    </div>
+                    <div class="card-body">
+                        <div class="row mb-3">
+                            <div class="col-md-10">
+                                <input type="text" class="form-control" id="customerSearchInput"
+                                       placeholder="搜索身份证号、姓名或电话..." onkeyup="handleCustomerSearch()">
+                            </div>
+                            <div class="col-md-2">
+                                <button class="btn btn-primary w-100" onclick="loadCustomers()">
+                                    <i class="bi bi-arrow-clockwise"></i> 刷新
+                                </button>
+                            </div>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead class="table-dark">
+                                    <tr>
+                                        <th>身份证号</th>
+                                        <th>姓名</th>
+                                        <th>性别</th>
+                                        <th>出生日期</th>
+                                        <th>地址</th>
+                                        <th>电话</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="customersTableBody">
+                                    <tr><td colspan="6" class="text-center">加载中...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 司机管理 -->
+            <div id="drivers" class="tab-content">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5><i class="bi bi-person-badge"></i> 司机管理</h5>
+                        <button class="btn btn-success btn-sm" onclick="showAddDriverModal()">
+                            <i class="bi bi-plus-circle"></i> 添加司机
+                        </button>
+                    </div>
+                    <div class="card-body">
+                        <div class="row mb-3">
+                            <div class="col-md-10">
+                                <input type="text" class="form-control" id="driverSearchInput"
+                                       placeholder="搜索身份证号、姓名、电话或驾驶证号..." onkeyup="handleDriverSearch()">
+                            </div>
+                            <div class="col-md-2">
+                                <button class="btn btn-primary w-100" onclick="loadDrivers()">
+                                    <i class="bi bi-arrow-clockwise"></i> 刷新
+                                </button>
+                            </div>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead class="table-dark">
+                                    <tr>
+                                        <th>身份证号</th>
+                                        <th>姓名</th>
+                                        <th>性别</th>
+                                        <th>出生日期</th>
+                                        <th>地址</th>
+                                        <th>电话</th>
+                                        <th>驾驶证号</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="driversTableBody">
+                                    <tr><td colspan="7" class="text-center">加载中...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 报表统计 -->
+            <div id="reports" class="tab-content">
+                <div class="row mb-4">
+                    <div class="col-md-4">
+                        <div class="stat-card bg-primary">
+                            <div class="stat-icon"><i class="bi bi-calendar-check"></i></div>
+                            <div class="stat-info">
+                                <h3 id="totalRentals">-</h3>
+                                <p>总租赁次数</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="stat-card bg-success">
+                            <div class="stat-icon"><i class="bi bi-currency-yen"></i></div>
+                            <div class="stat-info">
+                                <h3 id="totalRevenue">-</h3>
+                                <p>总租金收入</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="stat-card bg-warning">
+                            <div class="stat-icon"><i class="bi bi-graph-up"></i></div>
+                            <div class="stat-info">
+                                <h3 id="averageRevenue">-</h3>
+                                <p>平均租金</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header">
+                        <h5><i class="bi bi-pie-chart"></i> 车辆状况汇总</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead class="table-dark">
+                                    <tr>
+                                        <th>车辆状况</th>
+                                        <th>数量</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="vehicleStatusTableBody">
+                                    <tr><td colspan="2" class="text-center">加载中...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 用户管理 -->
+            <div id="users" class="tab-content">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5><i class="bi bi-person-gear"></i> 用户管理</h5>
+                        <button class="btn btn-success btn-sm" onclick="showAddUserModal()">
+                            <i class="bi bi-plus-circle"></i> 添加用户
+                        </button>
+                    </div>
+                    <div class="card-body">
+                        <div class="row mb-3">
+                            <div class="col-md-10"></div>
+                            <div class="col-md-2">
+                                <button class="btn btn-primary w-100" onclick="loadUsers()">
+                                    <i class="bi bi-arrow-clockwise"></i> 刷新
+                                </button>
+                            </div>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead class="table-dark">
+                                    <tr>
+                                        <th>用户号</th>
+                                        <th>用户名</th>
+                                        <th>用户类别</th>
+                                        <th>创建时间</th>
+                                        <th>操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="usersTableBody">
+                                    <tr><td colspan="5" class="text-center">加载中...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast消息 -->
+    <div class="toast-container position-fixed top-0 end-0 p-3">
+        <div id="toast" class="toast" role="alert">
+            <!-- 添加用户模态框 -->
+            <div id="addUserModal" class="modal" style="display: none;">
+    <!-- 模态框背景遮罩 -->
+                <div class="modal-overlay" onclick="closeAddUserModal()"></div>
+    <!-- 模态框内容 -->
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h2>添加用户</h2>
+                        <span class="modal-close" onclick="closeAddUserModal()">&times;</span>
+                    </div>
+                <div class="modal-body">
+                    <form id="addUserForm">
+                        <div class="form-group">
+                            <label for="addUsername">用户名 <span style="color: red;">*</span></label>
+                            <input type="text" id="addUsername" name="username" required
+                                    placeholder="请输入用户名" maxlength="20">
+                        </div>
+                        <div class="form-group">
+                                <label for="addPassword">密码 <span style="color: red;">*</span></label>
+                                <input type="password" id="addPassword" name="password" required
+                                    placeholder="请输入密码" minlength="6">
+                        </div>
+                        <div class="form-group">
+                                <label for="addUserType">用户类型 <span style="color: red;">*</span></label>
+                                <select id="addUserType" name="user_type" required>
+                                    <option value="">请选择用户类型</option>
+                                    <option value="管理员">管理员</option>
+                                    <option value="系统管理员">系统管理员</option>
+                                </select>
+                            </div>
+                        </form>
+                    </div>
+                    <div class="modal-footer">
+                        <button class="btn btn-default" onclick="closeAddUserModal()">取消</button>
+                        <button class="btn btn-success" onclick="submitAddUser()">确定添加</button>
+                    </div>
+                </div>
+            </div>
+            <div class="toast-header">
+                <strong class="me-auto">系统提示</strong>
+                <button type="button" class="btn-close" data-bs-dismiss="toast"></button>
+            </div>
+            <div class="toast-body" id="toastBody"></div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // 全局配置
+        window.USER_TYPE = '{{ user_type }}';
+    </script>
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
